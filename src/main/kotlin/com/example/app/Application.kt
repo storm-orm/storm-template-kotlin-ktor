@@ -9,8 +9,10 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.di.dependencies
+import io.ktor.server.plugins.statuspages.StatusPages
 import org.flywaydb.core.Flyway
 import st.orm.ktor.Storm
+import st.orm.ktor.stormIntegrityViolations
 
 /**
  * The application module, named from application.conf and started by Ktor's EngineMain.
@@ -19,6 +21,7 @@ fun Application.module() {
     configureStorm()
     configureDependencies()
     install(ContentNegotiation) { json() }
+    configureErrorHandling()
     configureRouting()
 }
 
@@ -32,6 +35,14 @@ private fun Application.configureStorm() {
     install(Storm) {
         migration { Flyway.configure().dataSource(it).load().migrate() }
     }
+}
+
+/**
+ * A write the database refuses for a constraint answers the client by itself: a second user with
+ * the same email is a 409 with a JSON body naming the field, not a 500.
+ */
+private fun Application.configureErrorHandling() {
+    install(StatusPages) { stormIntegrityViolations() }
 }
 
 private fun Application.configureDependencies() {
